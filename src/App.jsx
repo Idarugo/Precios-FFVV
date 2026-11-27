@@ -364,13 +364,13 @@ export default function App() {
               <Dato etiqueta="Asunto" valor={cfg.asunto} notificar={notificar} />
             </div>
             <div className="acciones">
-              {servidor.envio && (
-                <button className="primario grande" disabled={!listas} onClick={() => setConfirmando(true)}>
+              {!PUBLICADA && (
+                <button className="primario grande" disabled={!listas} onClick={() => (servidor.envio ? setConfirmando(true) : notificar('El envío automático no está activo en este sitio: faltan las claves del servidor (SMTP_USER y SMTP_PASS).', 'error'))}>
                   <Send size={17} /> Enviar correo
                 </button>
               )}
               {!PUBLICADA && (
-                <button className={servidor.envio ? '' : 'primario grande'} disabled={!listas} onClick={enviar}>
+                <button disabled={!listas} onClick={enviar}>
                   <Mail size={16} /> Copiar y abrir correo
                 </button>
               )}

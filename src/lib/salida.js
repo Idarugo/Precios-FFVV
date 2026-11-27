@@ -83,11 +83,9 @@ const titulo = (s) => s.charAt(0) + s.slice(1).toLowerCase()
 
 // Colores de marca Cugat para el correo a gerencia
 const N = { naranjo: '#F18217', naranjoOscuro: '#C9600A', naranjoSuave: '#FFF1E3', linea: '#F3D9BF' }
-export const BANNER_CID = 'banner-cugat'
 
-// Resumen diario de cambios de precio del local para gerencia.
-// `banner` es la URL de la imagen: "cid:..." al enviar, data URL en la vista previa
-export function correoCambiosHTML(datos, cfg, banner = '') {
+// Resumen diario de cambios de precio del local para gerencia
+export function correoCambiosHTML(datos, cfg) {
   const p = (t, estilo = '') => `<p style="${FUENTE}font-size:11pt;color:${C.texto};margin:0 0 14px;line-height:1.5;${estilo}">${t}</p>`
   const th = `${FUENTE}font-size:10pt;font-weight:bold;color:#ffffff;padding:9px 14px;border:1px solid ${N.naranjo};text-transform:uppercase;letter-spacing:0.3px;`
   const td = `${FUENTE}font-size:11pt;color:${C.texto};padding:8px 14px;border:1px solid ${N.linea};`
@@ -107,9 +105,12 @@ export function correoCambiosHTML(datos, cfg, banner = '') {
   ]
     .filter(Boolean)
     .join(' · ')
-  const cabecera = banner
-    ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="560" style="width:560px;max-width:100%;margin:0 0 18px;"><tr><td bgcolor="${N.naranjo}" style="background:${N.naranjo};border-radius:10px;overflow:hidden;font-size:0;line-height:0;"><img src="${banner}" width="560" alt="Supermercados Cugat · Donde comprar es Ahorrar" style="display:block;width:560px;max-width:100%;height:auto;border:0;border-radius:10px;"></td></tr></table>`
-    : ''
+  const lugar = [datos.local, datos.fecha].filter(Boolean).map(esc).join(' · ')
+  const cabecera = `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;min-width:340px;"><tr>
+<td bgcolor="${N.naranjo}" style="background:${N.naranjo};border-radius:8px;padding:14px 18px;">
+<div style="${FUENTE}font-size:15pt;font-weight:bold;color:#ffffff;line-height:1.2;">Cambios de precio</div>
+<div style="${FUENTE}font-size:10pt;color:#FFE7CF;margin-top:3px;">${lugar}</div>
+</td></tr></table>`
   return `<div style="${FUENTE}color:${C.texto};">
 ${cabecera}
 ${p(saludo)}

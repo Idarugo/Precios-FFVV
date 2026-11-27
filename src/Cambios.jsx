@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import { AlertTriangle, Check, ChevronDown, Copy, FileText, KeyRound, Loader2, Send, Tags, Trash2, Upload, Users } from 'lucide-react'
 import { leerPdfCambios } from './lib/cambios'
-import { archivoBase64, BANNER_CID, correoCambiosHTML, correoCambiosTexto, enviarDatos, urlBase64 } from './lib/salida'
-import banner from './assets/cugat-banner.jpg'
+import { archivoBase64, correoCambiosHTML, correoCambiosTexto, enviarDatos } from './lib/salida'
 import { hoy, pesos } from './lib/parser'
 import { Dato, Modal, Paso, Stat, Vacio } from './ui'
 
@@ -60,10 +59,9 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
           para: cfg.para,
           cc: cfg.cc,
           asunto: cfg.asunto,
-          html: correoCambiosHTML(datos, cfg, `cid:${BANNER_CID}`),
+          html: correoCambiosHTML(datos, cfg),
           texto: correoCambiosTexto(datos, cfg),
           adjunto: { nombre: `Cambios de precio ${fecha}.pdf`, base64: await archivoBase64(archivo) },
-          adjuntos: [{ nombre: 'cugat.jpg', base64: await urlBase64(banner), cid: BANNER_CID }],
         },
         claveUsada
       )
@@ -87,7 +85,7 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
   }
 
   async function copiar() {
-    const html = correoCambiosHTML(datos, cfg, banner)
+    const html = correoCambiosHTML(datos, cfg)
     const texto = correoCambiosTexto(datos, cfg)
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([texto], { type: 'text/plain' }) })])
@@ -209,12 +207,10 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
           <Dato etiqueta="Asunto" valor={cfg.asunto} notificar={notificar} />
         </div>
         <div className="acciones">
-          {servidor.envio && (
-            <button className="primario grande" disabled={!datos} onClick={() => setConfirmando(true)}>
-              <Send size={17} /> Enviar a gerencia
-            </button>
-          )}
-          <button className={servidor.envio ? '' : 'primario grande'} disabled={!datos} onClick={copiar}>
+          <button className="primario grande" disabled={!datos} onClick={() => (servidor.envio ? setConfirmando(true) : notificar('El envío automático no está activo en este sitio: faltan las claves del servidor (SMTP_USER y SMTP_PASS).', 'error'))}>
+            <Send size={17} /> Enviar a gerencia
+          </button>
+          <button disabled={!datos} onClick={copiar}>
             <Copy size={16} /> Copiar correo
           </button>
         </div>
@@ -223,7 +219,7 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
             <summary>
               <ChevronDown size={16} className="flecha" /> Vista previa del correo
             </summary>
-            <div className="correo" dangerouslySetInnerHTML={{ __html: correoCambiosHTML(datos, cfg, banner) }} />
+            <div className="correo" dangerouslySetInnerHTML={{ __html: correoCambiosHTML(datos, cfg) }} />
           </details>
         )}
         {historial.length > 0 && (
