@@ -17,3 +17,10 @@ App para armar en segundos la solicitud diaria de baja de precios de Frutas y Ve
 Publicada (privada) en https://claude.ai/artifact/732dfEfkxbRx71qpGVMqCB — copia el correo con formato y descarga el Excel; el envío automático solo funciona en el computador.
 Para actualizarla después de cambiar el código: `npm run artifact` y volver a publicar `dist/precios-ffvv.html`.
 # Precios-FFVV
+
+## Envío automático desde el celular (Netlify)
+
+Sitio: https://precios-ffvv-santamaria.netlify.app
+- El servidor de Netlify envía desde la cuenta SMTP, solo a correos @cugat.cl y solo con la clave `APP_CLAVE`.
+- Primera vez, o al cambiar la contraseña o la clave en `.env`:
+  `netlify env:import .env && netlify deploy --prod --build`

@@ -73,6 +73,67 @@ ${firmaHTML(cfg)}
 </div>`
 }
 
+const fechaEnPalabras = (ddmmaaaa) => {
+  const [d, m, a] = String(ddmmaaaa ?? '').split('-').map(Number)
+  if (!a) return ddmmaaaa ?? ''
+  return new Date(a, m - 1, d).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+const titulo = (s) => s.charAt(0) + s.slice(1).toLowerCase()
+
+// Resumen diario de cambios de precio del local para gerencia
+export function correoCambiosHTML(datos, cfg) {
+  const p = (t, estilo = '') => `<p style="${FUENTE}font-size:11pt;color:${C.texto};margin:0 0 14px;line-height:1.5;${estilo}">${t}</p>`
+  const th = `${FUENTE}font-size:10pt;font-weight:bold;color:#ffffff;padding:9px 14px;border:1px solid ${C.verde};text-transform:uppercase;letter-spacing:0.3px;`
+  const td = `${FUENTE}font-size:11pt;color:${C.texto};padding:8px 14px;border:1px solid ${C.linea};`
+  const saludo = esc(cfg.cambiosSaludo).replace('{fecha}', `<b>${esc(fechaEnPalabras(datos.fecha))}</b>`)
+  const filas = datos.secciones
+    .map((s, i) => {
+      const fondo = i % 2 ? C.zebra : '#ffffff'
+      return `<tr>
+<td bgcolor="${fondo}" style="${td}background:${fondo};">${esc(titulo(s.nombre))}</td>
+<td bgcolor="${fondo}" align="right" style="${td}background:${fondo};text-align:right;font-weight:bold;">${s.productos.length}</td></tr>`
+    })
+    .join('\n')
+  const movimiento = [
+    datos.bajan ? `${datos.bajan} bajan` : '',
+    datos.suben ? `${datos.suben} suben` : '',
+    datos.iguales ? `${datos.iguales} mantienen precio` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return `<div style="${FUENTE}color:${C.texto};">
+${p(saludo)}
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;min-width:340px;">
+<tr>
+<th bgcolor="${C.verde}" align="left" style="${th}background:${C.verde};text-align:left;">Sección</th>
+<th bgcolor="${C.verde}" align="right" style="${th}background:${C.verde};text-align:right;">Cambios</th>
+</tr>
+${filas}
+<tr>
+<td bgcolor="${C.amarillo}" style="${td}background:${C.amarillo};border-color:${C.amarillo};font-weight:bold;">TOTAL</td>
+<td bgcolor="${C.amarillo}" align="right" style="${td}background:${C.amarillo};border-color:${C.amarillo};text-align:right;font-weight:bold;font-size:13pt;">${datos.total}</td>
+</tr>
+</table>
+${movimiento ? `<p style="${FUENTE}font-size:9.5pt;color:${C.gris};margin:8px 0 0;">${movimiento}. Se adjunta el listado completo en PDF.</p>` : ''}
+${p(esc(cfg.firma), 'margin:20px 0 0;')}
+${firmaHTML(cfg)}
+</div>`
+}
+
+export function correoCambiosTexto(datos, cfg) {
+  const firma = [cfg.firmaNombre, cfg.firmaCargo, cfg.firmaLocal, [cfg.firmaTelefono, cfg.firmaCorreo].filter(Boolean).join(' · ')].filter(Boolean)
+  return [
+    cfg.cambiosSaludo.replace('{fecha}', fechaEnPalabras(datos.fecha)),
+    '',
+    ...datos.secciones.map((s) => `• ${titulo(s.nombre)}: ${s.productos.length}`),
+    `TOTAL: ${datos.total}`,
+    '',
+    cfg.firma,
+    ...(firma.length ? ['--', ...firma] : []),
+  ].join('\n')
+}
+
 export function correoTexto(filas, cfg) {
   const lineas = filas.map((f) => `• ${f.descripcion} (${f.codigo}): ${pesos(f.precioActual)} → ${pesos(f.precioSolicitado)} · stock ${f.stock} · término ${f.termino}`)
   const firma = [cfg.firmaNombre, cfg.firmaCargo, cfg.firmaLocal, [cfg.firmaTelefono, cfg.firmaCorreo].filter(Boolean).join(' · ')].filter(Boolean)
@@ -165,24 +226,34 @@ export async function estadoEnvio() {
   }
 }
 
-// Envía el correo por el servidor local (server/index.js) con la planilla adjunta
-export async function enviarCorreo(filas, cfg, nombreExcel) {
+// Envía cualquier correo por el servidor (local o Netlify)
+export async function enviarDatos(datos, clave = '') {
   const r = await fetch('/api/enviar', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+    headers: { 'Content-Type': 'application/json', 'x-clave': clave },
+    body: JSON.stringify(datos),
+  })
+  const res = await r.json().catch(() => ({}))
+  if (!r.ok) throw Object.assign(new Error(res.error || 'No se pudo enviar el correo'), { status: r.status })
+  return res
+}
+
+// Solicitud de baja de precios FFVV, con la planilla Excel adjunta
+export async function enviarCorreo(filas, cfg, nombreExcel, clave = '') {
+  return enviarDatos(
+    {
       para: cfg.para,
       cc: cfg.cc,
       asunto: cfg.asunto,
       html: correoHTML(filas, cfg),
       texto: correoTexto(filas, cfg),
       adjunto: { nombre: nombreExcel, base64: aBase64(await excelBuffer(filas)) },
-    }),
-  })
-  const res = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(res.error || 'No se pudo enviar el correo')
-  return res
+    },
+    clave
+  )
 }
+
+export const archivoBase64 = async (archivo) => aBase64(await archivo.arrayBuffer())
 
 export async function descargarCatalogo(catalogo) {
   const wb = new ExcelJS.Workbook()

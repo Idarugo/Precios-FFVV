@@ -1,3 +1,8 @@
 .env
 node_modules
 dist
+
+# Local Netlify folder
+.netlify
+.vercel
+.DS_Store

@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   History,
   Info,
+  KeyRound,
   Leaf,
   Loader2,
   Mail,
@@ -20,6 +21,8 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Tags,
+  Users,
   Send,
   Settings,
   Sparkles,
@@ -29,6 +32,8 @@ import {
   XCircle,
 } from 'lucide-react'
 import catalogoInicial from './catalogo.json'
+import { Dato, Paso, Stat, Vacio, Modal } from './ui'
+import Cambios from './Cambios'
 import { leerMensaje, buscarProducto, hoy, pesos } from './lib/parser'
 import { copiarCorreo, abrirCorreo, enviarCorreo, estadoEnvio, descargarExcel, descargarCatalogo, importarCatalogo, correoHTML } from './lib/salida'
 
@@ -45,6 +50,10 @@ const AJUSTES_BASE = {
   firmaLocal: 'Local Santa María',
   firmaTelefono: '',
   firmaCorreo: 'rancagua@cugat.cl',
+  cambiosPara: 'vbruce@cugat.cl, dmorales@cugat.cl, admsantamaria@cugat.cl',
+  cambiosCc: '',
+  cambiosAsunto: 'Cambios de precio Santa María {fecha}',
+  cambiosSaludo: 'Hola, buenos días. Se hace envío de los cambios de precio del día de hoy, {fecha}.',
 }
 
 // En claude.ai la página publicada no tiene el servidor de envío
@@ -112,6 +121,9 @@ export default function App() {
   const [enviado, setEnviado] = useState(null)
   const [saliendo, setSaliendo] = useState(new Set())
   const [pregunta, setPregunta] = useState(null)
+  const [clave, setClave] = useGuardado('ffvv.clave', '')
+  const [histCambios, setHistCambios] = useGuardado('ffvv.cambios.historial', [])
+  const [claveTexto, setClaveTexto] = useState('')
   const timer = useRef()
 
   // Ventana de confirmación propia: el diálogo del navegador no funciona en la versión publicada
@@ -196,14 +208,21 @@ export default function App() {
   const nombreExcel = `Baja precios FFVV ${hoy()}.xlsx`
 
   async function enviarDirecto() {
+    const claveUsada = clave || claveTexto.trim()
+    if (servidor.clave && !claveUsada) return notificar('Escribe la clave de acceso', 'error')
     setEnviando(true)
     try {
-      await enviarCorreo(filas, cfg, nombreExcel)
+      await enviarCorreo(filas, cfg, nombreExcel, claveUsada)
+      if (servidor.clave) setClave(claveUsada)
       registrar()
       setConfirmando(false)
       setEnviado({ para: cfg.para, n: filas.length })
       setFilas([])
     } catch (e) {
+      if (e.status === 401) {
+        setClave('')
+        setClaveTexto('')
+      }
       notificar(e.message, 'error')
     } finally {
       setEnviando(false)
@@ -233,6 +252,7 @@ export default function App() {
 
   const tabs = [
     ['nueva', 'Solicitud', ClipboardList, filas.length],
+    ['cambios', 'Cambios', Tags],
     ['historial', 'Historial', History, historial.length],
     ['catalogo', 'Catálogo', BookOpen, catalogo.length],
     ['ajustes', 'Ajustes', Settings],
@@ -384,12 +404,16 @@ export default function App() {
         />
       )}
 
+      {tab === 'cambios' && (
+        <Cambios ajustes={ajustes} servidor={servidor} clave={clave} setClave={setClave} notificar={notificar} historial={histCambios} setHistorial={setHistCambios} />
+      )}
+
       {tab === 'catalogo' && <Catalogo catalogo={catalogo} setCatalogo={setCatalogo} notificar={notificar} preguntar={preguntar} />}
 
       {tab === 'ajustes' && (
         <main key="ajustes" className="vista-anim">
           <section className="card ajustes">
-            <Paso icono={Mail} titulo="Correo" detalle="Cómo se arma el correo que se envía" />
+            <Paso icono={Mail} titulo="Solicitud de baja de precios FFVV" detalle="Correo a Precios Frutas y Verduras" />
             {[
               ['para', 'Para'],
               ['cc', 'CC (separar con coma)'],
@@ -416,6 +440,24 @@ export default function App() {
                   ? 'Versión web: copia el correo y descarga el Excel. El envío automático funciona en el computador.'
                   : 'Envío automático desactivado: abre la app con "Abrir Precios FFVV.command"'}
             </div>
+          </section>
+
+          <section className="card ajustes">
+            <Paso icono={Users} titulo="Cambios de precio a gerencia" detalle="Correo diario con el listado de cambios del local" />
+            {[
+              ['cambiosPara', 'Para'],
+              ['cambiosCc', 'CC (separar con coma)'],
+              ['cambiosAsunto', 'Asunto · {fecha} se reemplaza por la fecha del listado'],
+            ].map(([k, t]) => (
+              <label key={k}>
+                {t}
+                <input id={k} value={ajustes[k]} onChange={(e) => setAjustes({ ...ajustes, [k]: e.target.value })} />
+              </label>
+            ))}
+            <label>
+              Saludo · {'{fecha}'} se reemplaza por la fecha escrita (ej. viernes, 27 de noviembre de 2026)
+              <textarea id="cambiosSaludo" rows={2} value={ajustes.cambiosSaludo} onChange={(e) => setAjustes({ ...ajustes, cambiosSaludo: e.target.value })} />
+            </label>
           </section>
 
           <section className="card ajustes">
@@ -508,6 +550,22 @@ export default function App() {
               <b>{cfg.asunto}</b>
             </div>
           </div>
+          {servidor.clave && !clave && (
+            <label className="clave">
+              <KeyRound size={16} />
+              <input
+                id="clave"
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="Clave de acceso"
+                value={claveTexto}
+                onChange={(e) => setClaveTexto(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && enviarDirecto()}
+                autoFocus
+              />
+            </label>
+          )}
           <ul className="modal-lista">
             {filas.map((f) => (
               <li key={f.id}>
@@ -561,81 +619,6 @@ export default function App() {
           {toast.texto}
         </div>
       )}
-    </div>
-  )
-}
-
-function Dato({ etiqueta, valor, notificar }) {
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(valor)
-      notificar(`${etiqueta} copiado`, 'ok')
-    } catch {
-      notificar('No se pudo copiar; mantén presionado el texto para copiarlo', 'error')
-    }
-  }
-  return (
-    <div>
-      <span>{etiqueta}</span>
-      <b>{valor}</b>
-      <button className="copiar" onClick={copiar} aria-label={`Copiar ${etiqueta}`} title="Copiar">
-        <Copy size={14} />
-      </button>
-    </div>
-  )
-}
-
-function Paso({ n, icono: Icono, titulo, detalle }) {
-  return (
-    <div className="paso">
-      <div className="paso-icono">
-        <Icono size={18} />
-        {n && <span>{n}</span>}
-      </div>
-      <div>
-        <h2>{titulo}</h2>
-        {detalle && <p>{detalle}</p>}
-      </div>
-    </div>
-  )
-}
-
-function Stat({ icono: Icono, valor, etiqueta, tono = '' }) {
-  return (
-    <div className={`stat ${tono}`}>
-      <Icono size={16} />
-      <b>{valor}</b>
-      <span>{etiqueta}</span>
-    </div>
-  )
-}
-
-function Vacio({ icono: Icono, titulo, texto }) {
-  return (
-    <div className="vacio">
-      <div className="vacio-icono">
-        <Icono size={28} />
-      </div>
-      <b>{titulo}</b>
-      <span>{texto}</span>
-    </div>
-  )
-}
-
-function Modal({ children, onCerrar }) {
-  useEffect(() => {
-    const k = (e) => e.key === 'Escape' && onCerrar()
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onCerrar])
-  return (
-    <div className="fondo" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
-      <div className="modal" role="dialog" aria-modal="true">
-        <button className="modal-cerrar" onClick={onCerrar} aria-label="Cerrar">
-          <X size={18} />
-        </button>
-        {children}
-      </div>
     </div>
   )
 }
