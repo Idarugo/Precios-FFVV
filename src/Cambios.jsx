@@ -5,6 +5,14 @@ import { archivoBase64, correoCambiosHTML, correoCambiosTexto, enviarDatos } fro
 import { hoy, pesos } from './lib/parser'
 import { Dato, Modal, Paso, Stat, Vacio } from './ui'
 
+// Mantiene el nombre del archivo si ya es descriptivo; si no (ej. "document.pdf", "Listado (3).pdf"),
+// lo nombra "Cambio de precios <fecha>.pdf"
+export function nombreAdjunto(nombreOriginal, fecha) {
+  const base = String(nombreOriginal ?? '').replace(/\.pdf$/i, '').trim()
+  const descriptivo = /cambio/i.test(base) && /\d{1,2}[-_./]\d{1,2}/.test(base)
+  return descriptivo ? `${base}.pdf` : `Cambio de precios ${fecha}.pdf`
+}
+
 export default function Cambios({ ajustes, servidor, clave, setClave, notificar, historial, setHistorial }) {
   const [archivo, setArchivo] = useState(null)
   const [datos, setDatos] = useState(null)
@@ -61,7 +69,7 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
           asunto: cfg.asunto,
           html: correoCambiosHTML(datos, cfg),
           texto: correoCambiosTexto(datos, cfg),
-          adjunto: { nombre: `Cambios de precio ${fecha}.pdf`, base64: await archivoBase64(archivo) },
+          adjunto: { nombre: nombreAdjunto(archivo.name, fecha), base64: await archivoBase64(archivo) },
         },
         claveUsada
       )
@@ -126,7 +134,7 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
             <>
               <b>{archivo.name}</b>
               <span>
-                {datos?.local && `${datos.local} · `}Listado del {datos?.fecha} · toca para cambiarlo
+                {datos?.local && `${datos.local} · `}Listado del {datos?.fecha} · se adjunta como “{nombreAdjunto(archivo.name, fecha)}” · toca para cambiarlo
               </span>
             </>
           ) : (
