@@ -43,7 +43,7 @@ export function crearEnvio(env = process.env) {
       if (!transporte) throw new ErrorEnvio(503, 'Falta configurar SMTP_USER y SMTP_PASS')
       if (APP_CLAVE && !iguales(clave, APP_CLAVE)) throw new ErrorEnvio(401, 'Clave de acceso incorrecta')
 
-      const { para, cc, asunto, html, texto, adjunto } = body ?? {}
+      const { para, cc, asunto, html, texto, adjunto, adjuntos } = body ?? {}
       const to = direcciones(para)
       const copia = direcciones(cc)
       if (!to.length || !asunto || !html) throw new ErrorEnvio(400, 'Faltan destinatario, asunto o contenido')
@@ -58,7 +58,11 @@ export function crearEnvio(env = process.env) {
           subject: String(asunto).slice(0, 200),
           html,
           text: texto,
-          attachments: adjunto?.base64 ? [{ filename: adjunto.nombre || 'planilla.xlsx', content: Buffer.from(adjunto.base64, 'base64') }] : [],
+          // "cid" marca imágenes que van dentro del correo (ej. el banner), no como archivo adjunto
+          attachments: [...(adjunto?.base64 ? [adjunto] : []), ...(Array.isArray(adjuntos) ? adjuntos : [])]
+            .filter((a) => a?.base64)
+            .slice(0, 5)
+            .map((a) => ({ filename: a.nombre || 'archivo', content: Buffer.from(a.base64, 'base64'), ...(a.cid ? { cid: String(a.cid) } : {}) })),
         })
         return { ok: true, id: info.messageId }
       } catch (e) {

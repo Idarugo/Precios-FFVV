@@ -42,15 +42,15 @@ ${filas
 </table>`
 }
 
-function firmaHTML(cfg) {
+function firmaHTML(cfg, color = C.verde) {
   const linea = (t, estilo = '') => (t ? `<div style="${FUENTE}font-size:10pt;color:${C.gris};line-height:1.5;${estilo}">${esc(t)}</div>` : '')
   const contacto = [cfg.firmaTelefono, cfg.firmaCorreo].filter(Boolean).join('  ·  ')
   return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
 <tr>
-<td width="4" bgcolor="${C.verde}" style="background:${C.verde};width:4px;font-size:0;line-height:0;">&nbsp;</td>
+<td width="4" bgcolor="${color}" style="background:${color};width:4px;font-size:0;line-height:0;">&nbsp;</td>
 <td style="padding:2px 0 2px 14px;">
 ${cfg.firmaNombre ? `<div style="${FUENTE}font-size:12pt;font-weight:bold;color:${C.texto};line-height:1.4;">${esc(cfg.firmaNombre)}</div>` : ''}
-${linea(cfg.firmaCargo, `color:${C.verde};font-weight:bold;`)}
+${linea(cfg.firmaCargo, `color:${color};font-weight:bold;`)}
 ${linea(cfg.firmaLocal)}
 ${linea(contacto)}
 </td>
@@ -81,15 +81,20 @@ const fechaEnPalabras = (ddmmaaaa) => {
 
 const titulo = (s) => s.charAt(0) + s.slice(1).toLowerCase()
 
-// Resumen diario de cambios de precio del local para gerencia
-export function correoCambiosHTML(datos, cfg) {
+// Colores de marca Cugat para el correo a gerencia
+const N = { naranjo: '#F18217', naranjoOscuro: '#C9600A', naranjoSuave: '#FFF1E3', linea: '#F3D9BF' }
+export const BANNER_CID = 'banner-cugat'
+
+// Resumen diario de cambios de precio del local para gerencia.
+// `banner` es la URL de la imagen: "cid:..." al enviar, data URL en la vista previa
+export function correoCambiosHTML(datos, cfg, banner = '') {
   const p = (t, estilo = '') => `<p style="${FUENTE}font-size:11pt;color:${C.texto};margin:0 0 14px;line-height:1.5;${estilo}">${t}</p>`
-  const th = `${FUENTE}font-size:10pt;font-weight:bold;color:#ffffff;padding:9px 14px;border:1px solid ${C.verde};text-transform:uppercase;letter-spacing:0.3px;`
-  const td = `${FUENTE}font-size:11pt;color:${C.texto};padding:8px 14px;border:1px solid ${C.linea};`
+  const th = `${FUENTE}font-size:10pt;font-weight:bold;color:#ffffff;padding:9px 14px;border:1px solid ${N.naranjo};text-transform:uppercase;letter-spacing:0.3px;`
+  const td = `${FUENTE}font-size:11pt;color:${C.texto};padding:8px 14px;border:1px solid ${N.linea};`
   const saludo = esc(cfg.cambiosSaludo).replace('{fecha}', `<b>${esc(fechaEnPalabras(datos.fecha))}</b>`)
   const filas = datos.secciones
     .map((s, i) => {
-      const fondo = i % 2 ? C.zebra : '#ffffff'
+      const fondo = i % 2 ? N.naranjoSuave : '#ffffff'
       return `<tr>
 <td bgcolor="${fondo}" style="${td}background:${fondo};">${esc(titulo(s.nombre))}</td>
 <td bgcolor="${fondo}" align="right" style="${td}background:${fondo};text-align:right;font-weight:bold;">${s.productos.length}</td></tr>`
@@ -102,22 +107,26 @@ export function correoCambiosHTML(datos, cfg) {
   ]
     .filter(Boolean)
     .join(' · ')
+  const cabecera = banner
+    ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="560" style="width:560px;max-width:100%;margin:0 0 18px;"><tr><td bgcolor="${N.naranjo}" style="background:${N.naranjo};border-radius:10px;overflow:hidden;font-size:0;line-height:0;"><img src="${banner}" width="560" alt="Supermercados Cugat · Donde comprar es Ahorrar" style="display:block;width:560px;max-width:100%;height:auto;border:0;border-radius:10px;"></td></tr></table>`
+    : ''
   return `<div style="${FUENTE}color:${C.texto};">
+${cabecera}
 ${p(saludo)}
 <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;min-width:340px;">
 <tr>
-<th bgcolor="${C.verde}" align="left" style="${th}background:${C.verde};text-align:left;">Sección</th>
-<th bgcolor="${C.verde}" align="right" style="${th}background:${C.verde};text-align:right;">Cambios</th>
+<th bgcolor="${N.naranjo}" align="left" style="${th}background:${N.naranjo};text-align:left;">Sección</th>
+<th bgcolor="${N.naranjo}" align="right" style="${th}background:${N.naranjo};text-align:right;">Cambios</th>
 </tr>
 ${filas}
 <tr>
-<td bgcolor="${C.amarillo}" style="${td}background:${C.amarillo};border-color:${C.amarillo};font-weight:bold;">TOTAL</td>
-<td bgcolor="${C.amarillo}" align="right" style="${td}background:${C.amarillo};border-color:${C.amarillo};text-align:right;font-weight:bold;font-size:13pt;">${datos.total}</td>
+<td bgcolor="${N.naranjoOscuro}" style="${td}background:${N.naranjoOscuro};border-color:${N.naranjoOscuro};color:#ffffff;font-weight:bold;">TOTAL</td>
+<td bgcolor="${N.naranjoOscuro}" align="right" style="${td}background:${N.naranjoOscuro};border-color:${N.naranjoOscuro};color:#ffffff;text-align:right;font-weight:bold;font-size:13pt;">${datos.total}</td>
 </tr>
 </table>
 ${movimiento ? `<p style="${FUENTE}font-size:9.5pt;color:${C.gris};margin:8px 0 0;">${movimiento}. Se adjunta el listado completo en PDF.</p>` : ''}
 ${p(esc(cfg.firma), 'margin:20px 0 0;')}
-${firmaHTML(cfg)}
+${firmaHTML(cfg, N.naranjo)}
 </div>`
 }
 
@@ -254,6 +263,7 @@ export async function enviarCorreo(filas, cfg, nombreExcel, clave = '') {
 }
 
 export const archivoBase64 = async (archivo) => aBase64(await archivo.arrayBuffer())
+export const urlBase64 = async (url) => aBase64(await (await fetch(url)).arrayBuffer())
 
 export async function descargarCatalogo(catalogo) {
   const wb = new ExcelJS.Workbook()

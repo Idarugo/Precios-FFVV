@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { AlertTriangle, Check, ChevronDown, Copy, FileText, KeyRound, Loader2, Send, Tags, Trash2, Upload, Users } from 'lucide-react'
 import { leerPdfCambios } from './lib/cambios'
-import { archivoBase64, correoCambiosHTML, correoCambiosTexto, enviarDatos } from './lib/salida'
+import { archivoBase64, BANNER_CID, correoCambiosHTML, correoCambiosTexto, enviarDatos, urlBase64 } from './lib/salida'
+import banner from './assets/cugat-banner.jpg'
 import { hoy, pesos } from './lib/parser'
 import { Dato, Modal, Paso, Stat, Vacio } from './ui'
 
@@ -23,6 +24,8 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
     para: ajustes.cambiosPara,
     cc: ajustes.cambiosCc,
     asunto: ajustes.cambiosAsunto.replace('{fecha}', fecha),
+    // Este correo lo envía Informática, no Frutas y Verduras
+    firmaCargo: ajustes.cambiosFirmaCargo,
   }
   const maximo = datos ? Math.max(...datos.secciones.map((s) => s.productos.length)) : 1
 
@@ -57,9 +60,10 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
           para: cfg.para,
           cc: cfg.cc,
           asunto: cfg.asunto,
-          html: correoCambiosHTML(datos, cfg),
+          html: correoCambiosHTML(datos, cfg, `cid:${BANNER_CID}`),
           texto: correoCambiosTexto(datos, cfg),
           adjunto: { nombre: `Cambios de precio ${fecha}.pdf`, base64: await archivoBase64(archivo) },
+          adjuntos: [{ nombre: 'cugat.jpg', base64: await urlBase64(banner), cid: BANNER_CID }],
         },
         claveUsada
       )
@@ -83,7 +87,7 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
   }
 
   async function copiar() {
-    const html = correoCambiosHTML(datos, cfg)
+    const html = correoCambiosHTML(datos, cfg, banner)
     const texto = correoCambiosTexto(datos, cfg)
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([texto], { type: 'text/plain' }) })])
@@ -219,7 +223,7 @@ export default function Cambios({ ajustes, servidor, clave, setClave, notificar,
             <summary>
               <ChevronDown size={16} className="flecha" /> Vista previa del correo
             </summary>
-            <div className="correo" dangerouslySetInnerHTML={{ __html: correoCambiosHTML(datos, cfg) }} />
+            <div className="correo" dangerouslySetInnerHTML={{ __html: correoCambiosHTML(datos, cfg, banner) }} />
           </details>
         )}
         {historial.length > 0 && (

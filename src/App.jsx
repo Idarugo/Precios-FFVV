@@ -52,6 +52,7 @@ const AJUSTES_BASE = {
   firmaCorreo: 'rancagua@cugat.cl',
   cambiosPara: 'vbruce@cugat.cl, dmorales@cugat.cl, admsantamaria@cugat.cl',
   cambiosCc: '',
+  cambiosFirmaCargo: 'Informática',
   cambiosAsunto: 'Cambios de precio Santa María {fecha}',
   cambiosSaludo: 'Hola, buenos días. Se hace envío de los cambios de precio del día de hoy, {fecha}.',
 }
@@ -448,6 +449,7 @@ export default function App() {
               ['cambiosPara', 'Para'],
               ['cambiosCc', 'CC (separar con coma)'],
               ['cambiosAsunto', 'Asunto · {fecha} se reemplaza por la fecha del listado'],
+              ['cambiosFirmaCargo', 'Área en la firma (este correo lo envía Informática)'],
             ].map(([k, t]) => (
               <label key={k}>
                 {t}
